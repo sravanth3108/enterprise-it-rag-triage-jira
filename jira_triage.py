@@ -6,8 +6,8 @@ from pydantic import BaseModel
 from google import genai
 from retrieve import retrieve
 import ingest as ingest
-load_dotenv()
 
+load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 JIRA_DOMAIN = os.getenv("JIRA_DOMAIN", "").strip().removeprefix("https://").removeprefix("http://").rstrip("/")
@@ -72,7 +72,7 @@ def already_triaged(issue: dict) -> bool:
 
 
 def triage_ticket(ticket_text: str) -> TicketTriageRAG:
-    hits = retrieve(ticket_text, n_results=2)
+    hits = retrieve(ticket_text, n_results=1)
     context_blocks = [f"SOURCE: {h['source']}\n{h['text']}" for h in hits]
     context = "\n\n---\n\n".join(context_blocks)
 
@@ -95,6 +95,7 @@ JIRA TICKET:
         config={
             "response_mime_type": "application/json",
             "response_schema": TicketTriageRAG,
+            "max_output_tokens": 250,
         },
     )
     return TicketTriageRAG.model_validate_json(response.text)
@@ -137,6 +138,13 @@ def post_jira_comment(issue_key: str, result: TicketTriageRAG) -> dict:
     return response.json()
 
 
+def process_and_comment(issue_key: str, cleaned_text: str) -> None:
+    """Entry point called by webhook.py BackgroundTasks."""
+    result = triage_ticket(cleaned_text)
+    post_jira_comment(issue_key, result)
+    print(f"[POSTED]   {issue_key} -> {result.category} / {result.urgency} (Source: {result.cited_source})")
+
+
 def main():
     ingest.main()
     incidents = fetch_open_incidents()
@@ -154,9 +162,7 @@ def main():
 
         print(f"[TRIAGING] {key}: {summary}")
         try:
-            result = triage_ticket(ticket_text)
-            post_jira_comment(key, result)
-            print(f"[POSTED]   {key} -> {result.category} / {result.urgency} (Source: {result.cited_source})")
+            process_and_comment(key, ticket_text)
         except Exception as e:
             print(f"[ERROR]    {key} failed: {e}")
 

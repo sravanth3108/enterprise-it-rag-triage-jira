@@ -4,7 +4,7 @@ DB_DIR = "./chroma_db"
 COLLECTION_NAME = "KB_articles"
 
 
-def retrieve(query: str, n_results: int = 2) -> list[dict]:
+def retrieve(query: str, n_results: int = 1) -> list[dict]:
     client = chromadb.PersistentClient(path=DB_DIR)
     collection = client.get_collection(name=COLLECTION_NAME)
 
