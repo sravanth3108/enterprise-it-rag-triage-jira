@@ -1,7 +1,13 @@
+import os
+from pathlib import Path
+
 import chromadb
 
 DB_DIR = "./chroma_db"
 COLLECTION_NAME = "KB_articles"
+DOCS_DIR = Path(__file__).parent / "docs"
+# Optional relevance cutoff (cosine distance). Unset = no cutoff.
+MAX_DISTANCE = float(os.getenv("MAX_DISTANCE") or "inf")
 
 
 def retrieve(query: str, n_results: int = 1) -> list[dict]:
@@ -14,11 +20,15 @@ def retrieve(query: str, n_results: int = 1) -> list[dict]:
     )
 
     matches = []
-    for i in range(len(results["documents"][0])):
+    seen = set()
+    for meta, distance in zip(results["metadatas"][0], results["distances"][0]):
+        source = meta["source"]
+        if source in seen or distance > MAX_DISTANCE:
+            continue
+        seen.add(source)
         matches.append({
-            "source": results["metadatas"][0][i]["source"],
-            "chunk_index": results["metadatas"][0][i]["chunk_index"],
-            "distance": round(results["distances"][0][i], 4),
-            "text": results["documents"][0][i],
+            "source": source,
+            "distance": round(distance, 4),
+            "text": (DOCS_DIR / source).read_text(encoding="utf-8"),
         })
     return matches
