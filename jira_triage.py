@@ -141,6 +141,7 @@ def post_comment(issue_key: str, text: str) -> dict:
         if line.strip()
     ]
     payload = {"body": {"type": "doc", "version": 1, "content": paragraphs}}
+    payload["properties"] = [{"key": "sd.public.comment", "value": {"internal": True}}]
     response = requests.post(url, json=payload, headers=jira_headers, auth=jira_auth, timeout=15)
     response.raise_for_status()
     return response.json()

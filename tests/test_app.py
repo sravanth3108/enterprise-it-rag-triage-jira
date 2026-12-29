@@ -70,6 +70,9 @@ def test_already_commented_ticket_is_skipped(monkeypatch):
 
 def test_invented_citation_is_rejected(monkeypatch):
     class Reply:
+        usage_metadata = type("Usage", (), dict.fromkeys(
+            ["prompt_token_count", "candidates_token_count",
+             "thoughts_token_count", "total_token_count"], 0))
         text = jira_triage.TicketTriageRAG(
             category="c", urgency="Low", suggested_fix=["x"], escalation=False,
             escalation_reason="r", cited_source="made-up.md").model_dump_json()
@@ -91,3 +94,10 @@ def test_retrieve_returns_whole_runbook(monkeypatch):
 
     monkeypatch.setattr(retrieve.chromadb, "PersistentClient", Client)
     assert "Escalation Criteria" in retrieve.retrieve("vpn")[0]["text"]
+
+@pytest.mark.parametrize("leak", [
+    "password is: Summer2026!", "password Summer2026!", "password - Xy7!abcd",
+    "key 123456-234567-345678-456789-567890-678901-789012-890123", "3035550100",
+])
+def test_redaction_misses(leak):
+    assert "[REDACTED" in sanitize_ticket_input("Help", leak)[1]
